@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>内容生产 Agent Team</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e8eaf0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #7c83ff, #a78bfa, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+    }
+    header p {
+      color: #6b7280;
+      font-size: 0.95rem;
+    }
+
+    .pipeline-steps {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 40px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      color: #9ca3af;
+    }
+    .step .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #4b5563;
+    }
+    .step.active .dot { background: #7c83ff; }
+    .step span { font-size: 0.85rem; }
+
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+    }
+    .input-row input {
+      flex: 1;
+      background: #0f1117;
+      border: 1px solid #2a2d3a;
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      color: #e8eaf0;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-row input::placeholder { color: #4b5563; }
+    .input-row input:focus { border-color: #7c83ff; }
+
+    button#runBtn {
+      background: linear-gradient(135deg, #7c83ff, #a78bfa);
+      border: none;
+      border-radius: 10px;
+      padding: 14px 28px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    button#runBtn:hover { opacity: 0.9; }
+    button#runBtn:active { transform: scale(0.97); }
+    button#runBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .examples {
+      margin-top: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .examples span {
+      font-size: 0.78rem;
+      color: #6b7280;
+      margin-right: 4px;
+    }
+    .example-chip {
+      background: #0f1117;
+      border: 1px solid #2a2d3a;
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      color: #9ca3af;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .example-chip:hover { border-color: #7c83ff; color: #c4b5fd; }
+
+    /* Status */
+    #statusCard {
+      display: none;
+      width: 100%;
+      max-width: 760px;
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+    .status-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid #2a2d3a;
+      border-top-color: #7c83ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status-header h3 { font-size: 1rem; font-weight: 600; color: #c4b5fd; }
+
+    .progress-steps { display: flex; flex-direction: column; gap: 10px; }
+    .prog-step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: #0f1117;
+      border: 1px solid #1e2130;
+      font-size: 0.88rem;
+      color: #4b5563;
+      transition: all 0.3s;
+    }
+    .prog-step.done {
+      border-color: #2a3a2a;
+      color: #86efac;
+    }
+    .prog-step.running {
+      border-color: #7c83ff44;
+      color: #c4b5fd;
+      background: #1a1d35;
+    }
+    .prog-step .icon { font-size: 1rem; width: 24px; text-align: center; }
+
+    /* Result */
+    #resultCard {
+      display: none;
+      width: 100%;
+      max-width: 760px;
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .result-tabs {
+      display: flex;
+      border-bottom: 1px solid #2a2d3a;
+      background: #151821;
+    }
+    .tab {
+      padding: 14px 20px;
+      font-size: 0.88rem;
+      color: #6b7280;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+      white-space: nowrap;
+    }
+    .tab.active { color: #c4b5fd; border-bottom-color: #7c83ff; }
+    .tab:hover:not(.active) { color: #9ca3af; }
+
+    .tab-content { display: none; padding: 28px 32px; }
+    .tab-content.active { display: block; }
+
+    .result-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .meta-item {
+      background: #0f1117;
+      border-radius: 10px;
+      padding: 14px 16px;
+      border: 1px solid #1e2130;
+    }
+    .meta-item .label { font-size: 0.75rem; color: #6b7280; margin-bottom: 4px; }
+    .meta-item .value { font-size: 0.95rem; color: #e8eaf0; font-weight: 500; }
+
+    .content-block {
+      background: #0f1117;
+      border: 1px solid #1e2130;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 16px;
+      white-space: pre-wrap;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      color: #d1d5db;
+    }
+    .content-block-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #7c83ff;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+
+    .raw-output {
+      background: #0f1117;
+      border: 1px solid #1e2130;
+      border-radius: 10px;
+      padding: 20px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: #9ca3af;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 600px;
+      overflow-y: auto;
+    }
+
+    .error-box {
+      background: #1f1215;
+      border: 1px solid #7f1d1d;
+      border-radius: 10px;
+      padding: 20px;
+      color: #fca5a5;
+      font-size: 0.9rem;
+    }
+
+    .score-badge {
+      display: inline-block;
+      background: #1a2a1a;
+      color: #86efac;
+      border: 1px solid #166534;
+      border-radius: 20px;
+      padding: 2px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .tag {
+      background: #151e35;
+      color: #93c5fd;
+      border: 1px solid #1e3a5f;
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+    }
+
+    footer {
+      color: #374151;
+      font-size: 0.78rem;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🤖 内容生产 Agent Team</h1>
+  <p>输入主题，4 个 AI Agent 协作完成选题 → 调研 → 写作 → 审校</p>
+</header>
+
+<div class="pipeline-steps">
+  <div class="step active"><div class="dot"></div><span>🗂 topic_planner</span></div>
+  <div class="step"><div class="dot"></div><span>→</span></div>
+  <div class="step active"><div class="dot"></div><span>🔍 researcher</span></div>
+  <div class="step"><div class="dot"></div><span>→</span></div>
+  <div class="step active"><div class="dot"></div><span>✍️ writer</span></div>
+  <div class="step"><div class="dot"></div><span>→</span></div>
+  <div class="step active"><div class="dot"></div><span>🎯 editor</span></div>
+</div>
+
+<div class="card">
+  <div class="input-row">
+    <input type="text" id="themeInput" placeholder="输入你的内容主题，例如：AI产品经理为什么要学评测体系" />
+    <button id="runBtn" onclick="runPipeline()">生成内容 →</button>
+  </div>
+  <div class="examples">
+    <span>示例：</span>
+    <div class="example-chip" onclick="setExample(this)">AI产品经理为什么要学评测体系</div>
+    <div class="example-chip" onclick="setExample(this)">普通人如何利用AI副业赚钱</div>
+    <div class="example-chip" onclick="setExample(this)">2026年程序员必须掌握的AI工具</div>
+    <div class="example-chip" onclick="setExample(this)">RAG技术原理与实践指南</div>
+  </div>
+</div>
+
+<!-- Status -->
+<div id="statusCard">
+  <div class="status-header">
+    <div class="spinner" id="spinner"></div>
+    <h3 id="statusText">正在启动流水线…</h3>
+  </div>
+  <div class="progress-steps">
+    <div class="prog-step" id="prog-1">
+      <span class="icon">🗂</span>
+      <span>topic_planner — 澄清选题，生成 Brief</span>
+    </div>
+    <div class="prog-step" id="prog-2">
+      <span class="icon">🔍</span>
+      <span>researcher — 收集素材，提炼事实</span>
+    </div>
+    <div class="prog-step" id="prog-3">
+      <span class="icon">✍️</span>
+      <span>writer — 撰写初稿（公众号 + 小红书）</span>
+    </div>
+    <div class="prog-step" id="prog-4">
+      <span class="icon">🎯</span>
+      <span>editor — 审校润色，保存终稿</span>
+    </div>
+  </div>
+</div>
+
+<!-- Result -->
+<div id="resultCard">
+  <div class="result-tabs">
+    <div class="tab active" onclick="switchTab('summary')">📊 总览</div>
+    <div class="tab" onclick="switchTab('wechat')">💬 公众号版</div>
+    <div class="tab" onclick="switchTab('xiaohongshu')">📱 小红书版</div>
+    <div class="tab" onclick="switchTab('raw')">📄 完整输出</div>
+  </div>
+
+  <div id="tab-summary" class="tab-content active">
+    <div id="summaryContent"></div>
+  </div>
+  <div id="tab-wechat" class="tab-content">
+    <div id="wechatContent"></div>
+  </div>
+  <div id="tab-xiaohongshu" class="tab-content">
+    <div id="xhsContent"></div>
+  </div>
+  <div id="tab-raw" class="tab-content">
+    <div id="rawContent"></div>
+  </div>
+</div>
+
+<footer>内容生产 MVP · Claude Agent SDK · 4-subagent pipeline</footer>
+
+<script>
+  const API = 'http://localhost:8001';
+
+  function setExample(el) {
+    document.getElementById('themeInput').value = el.textContent;
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
+  }
+
+  function setStep(n, state) {
+    // state: 'running' | 'done' | ''
+    const el = document.getElementById('prog-' + n);
+    el.classList.remove('running', 'done');
+    if (state) el.classList.add(state);
+    if (state === 'done') {
+      const icons = ['🗂','🔍','✍️','🎯'];
+      el.querySelector('.icon').textContent = '✅';
+    }
+    if (state === 'running') {
+      el.querySelector('.icon').textContent = '⏳';
+    }
+  }
+
+  function animateSteps(text) {
+    if (text.includes('topic_planner') || text.includes('Step 1') || text.includes('step1')) setStep(1, 'running');
+    if (text.includes('Step 1 完成') || text.includes('brief') && text.includes('researcher')) { setStep(1, 'done'); setStep(2, 'running'); }
+    if (text.includes('researcher') || text.includes('Step 2')) setStep(2, 'running');
+    if (text.includes('Step 2 完成') || text.includes('writer') && text.includes('step3')) { setStep(2, 'done'); setStep(3, 'running'); }
+    if (text.includes('writer') || text.includes('Step 3')) setStep(3, 'running');
+    if (text.includes('Step 3 完成') || text.includes('editor')) { setStep(3, 'done'); setStep(4, 'running'); }
+    if (text.includes('Step 4 完成') || text.includes('publishable') || text.includes('终稿')) { setStep(4, 'done'); }
+  }
+
+  function extractSection(raw, keywords) {
+    const lines = raw.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      for (const kw of keywords) {
+        if (lines[i].toLowerCase().includes(kw.toLowerCase())) {
+          // grab following block up to next ## or ```
+          let block = [];
+          let j = i + 1;
+          while (j < lines.length && !lines[j].startsWith('## ') && !lines[j].startsWith('# ')) {
+            block.push(lines[j]);
+            j++;
+            if (block.length > 120) break;
+          }
+          return block.join('\n').trim();
+        }
+      }
+    }
+    return null;
+  }
+
+  function renderSummary(raw, theme) {
+    const div = document.getElementById('summaryContent');
+
+    // Extract key metrics from raw output
+    const wechatScore = raw.match(/公众号.*?(\d{2})\s*分/)?.[1] || '—';
+    const xhsScore    = raw.match(/小红书.*?(\d{2})\s*分/)?.[1] || '—';
+    const publishable = raw.includes('publishable": true') || raw.includes('可发布');
+    const savedFile   = raw.match(/output\/[^\s"]+/)?.[0] || '—';
+
+    div.innerHTML = `
+      <div class="result-meta">
+        <div class="meta-item">
+          <div class="label">主题</div>
+          <div class="value">${theme}</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">可发布</div>
+          <div class="value">${publishable ? '✅ 是' : '⚠️ 待确认'}</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">公众号评分</div>
+          <div class="value">${wechatScore} <span class="score-badge">${wechatScore}/100</span></div>
+        </div>
+        <div class="meta-item">
+          <div class="label">小红书评分</div>
+          <div class="value">${xhsScore} <span class="score-badge">${xhsScore}/100</span></div>
+        </div>
+      </div>
+      <div class="content-block-label">保存路径</div>
+      <div class="content-block" style="font-family:monospace;font-size:0.83rem">${savedFile}</div>
+      <div class="content-block-label">完整流水线输出概览</div>
+      <div class="content-block">${escHtml(raw.slice(0, 1200))}${raw.length > 1200 ? '\n…（查看「完整输出」标签页获取全文）' : ''}</div>
+    `;
+  }
+
+  function renderWechat(raw) {
+    const section = extractSection(raw, ['公众号', 'wechat', 'WeChat', '微信']) || raw;
+    document.getElementById('wechatContent').innerHTML = `
+      <div class="content-block-label">公众号版本</div>
+      <div class="content-block">${escHtml(section.slice(0, 3000))}</div>
+    `;
+  }
+
+  function renderXhs(raw) {
+    const section = extractSection(raw, ['小红书', 'xiaohongshu', 'xhs']) || raw;
+    document.getElementById('xhsContent').innerHTML = `
+      <div class="content-block-label">小红书版本</div>
+      <div class="content-block">${escHtml(section.slice(0, 2000))}</div>
+    `;
+  }
+
+  function renderRaw(raw) {
+    document.getElementById('rawContent').innerHTML = `<pre class="raw-output">${escHtml(raw)}</pre>`;
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function runPipeline() {
+    const theme = document.getElementById('themeInput').value.trim();
+    if (!theme) {
+      document.getElementById('themeInput').focus();
+      return;
+    }
+
+    // Reset UI
+    const btn = document.getElementById('runBtn');
+    btn.disabled = true;
+    btn.textContent = '生成中…';
+
+    document.getElementById('resultCard').style.display = 'none';
+    const statusCard = document.getElementById('statusCard');
+    statusCard.style.display = 'block';
+    document.getElementById('statusText').textContent = '正在启动流水线…';
+    document.getElementById('spinner').style.display = 'block';
+
+    [1,2,3,4].forEach(n => setStep(n, ''));
+
+    const collectedText = [];
+    let highestStep = 0;
+
+    try {
+      const res = await fetch(`${API}/generate-stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme }),
+      });
+
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`API 错误 ${res.status}: ${err}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep incomplete line in buffer
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          let event;
+          try { event = JSON.parse(line.slice(6)); } catch { continue; }
+
+          if (event.type === 'status') {
+            document.getElementById('statusText').textContent = event.message;
+            const step = event.step;
+            if (step >= 1 && step <= 4) {
+              // Mark previous steps as done
+              for (let i = 1; i < step; i++) setStep(i, 'done');
+              setStep(step, 'running');
+              highestStep = step;
+            }
+            if (step === 5) {
+              // All done
+              [1,2,3,4].forEach(n => setStep(n, 'done'));
+            }
+          } else if (event.type === 'text') {
+            collectedText.push(event.data);
+          } else if (event.type === 'error') {
+            throw new Error(event.message);
+          } else if (event.type === 'done') {
+            // Pipeline completed
+          }
+        }
+      }
+
+      const raw = collectedText.join('\n');
+
+      if (!raw.trim()) {
+        throw new Error('流水线未返回任何内容，请检查 Claude CLI 认证和 API 配置');
+      }
+
+      // Mark all done
+      [1,2,3,4].forEach(n => setStep(n, 'done'));
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('statusText').textContent = '✅ 内容生产完成！';
+
+      // Render result card
+      renderSummary(raw, theme);
+      renderWechat(raw);
+      renderXhs(raw);
+      renderRaw(raw);
+
+      document.getElementById('resultCard').style.display = 'block';
+      document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    } catch (err) {
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('statusText').textContent = '❌ 出错了';
+
+      // If we collected partial output, still show it
+      const partialRaw = collectedText.join('\n');
+
+      document.getElementById('resultCard').style.display = 'block';
+      document.getElementById('tab-summary').classList.add('active');
+      document.getElementById('summaryContent').innerHTML = `
+        <div class="error-box">
+          <strong>错误：</strong> ${escHtml(err.message)}<br/><br/>
+          <strong>请确认：</strong><br/>
+          1. FastAPI 服务正在运行：<code>uvicorn server:app --reload --port 8001</code><br/>
+          2. 已安装依赖：<code>pip install -r requirements.txt</code><br/>
+          3. <code>.env</code> 文件包含有效的 API Key
+        </div>
+        ${partialRaw ? `<div class="content-block-label" style="margin-top:16px">已收集的部分输出</div><div class="content-block">${escHtml(partialRaw.slice(0, 2000))}</div>` : ''}
+      `;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '生成内容 →';
+    }
+  }
+
+  // Allow Enter key to trigger generation
+  document.getElementById('themeInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') runPipeline();
+  });
+
+  // Check API health on load
+  fetch(`${API}/health`).catch(() => {
+    const input = document.getElementById('themeInput');
+    input.placeholder = '⚠️ API 服务未启动，请先运行 uvicorn server:app --port 8001';
+  });
+</script>
+</body>
+</html>
